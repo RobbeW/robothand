@@ -90,6 +90,7 @@ Project Robothand J1/
 |-- platform.html               robothandplatform
 |-- style.css                   vormgeving
 |-- script.js                   WebSerial, kalibratie, visualisatie en rapportage
+|-- launch.css, launch.js       openingsanimatie (eenmaal per tabblad)
 |-- readme.md
 |-- media/
 |   |-- landing_page_photo.jpg

@@ -15,9 +15,11 @@
 
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=ff7968036640">
   <link rel="shortcut icon" type="image/png" sizes="64x64" href="./favicon.png?v=ff7968036640">
-<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="launch.css?v=1" />
+  <script src="launch.js?v=1" data-title-nl="Platform Robothand" data-title-en="Robotic Hand Platform" data-language-source="stored"></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="script.js" defer></script>
+  <script src="script.js?v=3" defer></script>
   <style id="platform-language-toggle-styles">
 .language-toggle {
   display: inline-flex;
@@ -48,8 +50,8 @@
   box-shadow: 0 10px 22px rgba(82, 0, 255, 0.20);
 }
 .language-toggle button:focus-visible {
-  outline: 3px solid rgba(61, 255, 208, 0.75);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus-ring, #3700B3);
+  outline-offset: 3px;
 }
 .header-actions .language-toggle,
 .toolbar .language-toggle,
@@ -62,11 +64,11 @@
 </style>
 <style id="platform-header-style">
 :root {
-  --platform-brand: #5200FF;
-  --platform-brand-dark: #3700B3;
-  --platform-aqua: #3DFFD0;
-  --platform-ink: #160033;
-  --platform-muted: #625b70;
+  --platform-brand: var(--brand);
+  --platform-brand-dark: var(--brand-dark);
+  --platform-aqua: var(--accent);
+  --platform-ink: var(--ink);
+  --platform-muted: var(--muted);
   --platform-line: rgba(82, 0, 255, 0.16);
   --platform-shadow: 0 10px 26px rgba(26, 34, 76, 0.06);
   --platform-strong-shadow: 0 16px 30px rgba(82, 0, 255, 0.22);
@@ -170,7 +172,7 @@ header .app-actions #btn-pdf {
 .app-page .header-actions .ghost-button:hover,
 .topbar .toolbar > button:hover,
 header .app-actions .btn:hover {
-  transform: translateY(-1px);
+  transform: translateY(var(--hover-lift));
   border-color: rgba(82, 0, 255, 0.45);
   box-shadow: 0 14px 30px rgba(82, 0, 255, 0.12);
 }
@@ -301,6 +303,7 @@ body > header .tab.active {
 </style>
 </head>
 <body class="app-page">
+  <a class="skip-link" href="#main">Spring naar inhoud</a>
   <header class="app-header project-header">
     <div class="project-title">
       <p class="eyebrow">Project Robothand</p>
@@ -318,7 +321,7 @@ body > header .tab.active {
     </div>
   </header>
 
-  <main class="app-shell">
+  <main class="app-shell" id="main">
     <section id="compatibility-notice" class="notice hidden" aria-live="polite"></section>
 
     <nav class="workflow-nav" aria-label="Projectstappen">
@@ -365,6 +368,10 @@ body > header .tab.active {
         </div>
         <div class="diagnostics-panel" aria-live="polite">
           <h3>Diagnose</h3>
+          <p id="data-loader" class="data-loader" role="status" hidden>
+            <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="data-loader-label">Verbinden met de Arduino</span>
+          </p>
           <p id="diagnostic-summary">Nog geen data ontvangen.</p>
           <ul id="diagnostic-list">
             <li>Verwachte seriele data: 22 kommagescheiden waarden.</li>
@@ -570,7 +577,7 @@ body > header .tab.active {
   </div>
 
   <footer class="app-footer">
-    <p>Auteur: Robbe Wulgaert Â· AI in de Klas Â· robbewulgaert.be Â· Â© 2026 Robbe Wulgaert. Alle rechten voorbehouden.</p>
+    <p>Auteur: Robbe Wulgaert · AI in de Klas · robbewulgaert.be · © 2026 Robbe Wulgaert. Alle rechten voorbehouden.</p>
   </footer>
 <script id="platform-language-toggle-script">
 (() => {
@@ -625,6 +632,9 @@ body > header .tab.active {
   "Data": "Data",
   "Diagnose": "Diagnostics",
   "Nog geen data ontvangen.": "No data received yet.",
+  "Verbinden met de Arduino": "Connecting to the Arduino",
+  "Wachten op de eerste vingerwaarden": "Waiting for the first finger readings",
+  "Spring naar inhoud": "Skip to content",
   "Laatste regel: --": "Last line: --",
   "Laatste code: --": "Last code: --",
   "Rapport": "Report",
@@ -683,7 +693,7 @@ body > header .tab.active {
   "Verstuurd": "Sent",
   "Projectstappen": "Project steps",
   "Onderzoeksstappen": "Research steps",
-  "Auteur: Robbe Wulgaert Â· AI in de Klas Â· robbewulgaert.be Â· Â© 2026 Robbe Wulgaert. Alle rechten voorbehouden.": "Author: Robbe Wulgaert Â· AI in de Klas Â· robbewulgaert.be Â· Â© 2026 Robbe Wulgaert. All rights reserved.",
+  "Auteur: Robbe Wulgaert · AI in de Klas · robbewulgaert.be · © 2026 Robbe Wulgaert. Alle rechten voorbehouden.": "Author: Robbe Wulgaert · AI in de Klas · robbewulgaert.be · © 2026 Robbe Wulgaert. All rights reserved.",
   "Platform Robothand": "Robotic Hand Platform",
   "1. Bouw": "1. Build",
   "2. Verbind": "2. Connect",

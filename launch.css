@@ -1,0 +1,114 @@
+/* Copyright (c) 2026 Robbe Wulgaert */
+/* Project Robothand launch mark: a palm, three fingers and an aqua sensor dot assemble.
+   Timing and rules follow the "Motion patterns" section of brand_motion.md. */
+
+html.rh-launch-pending::before,
+.rh-launch {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 33%, rgba(61, 255, 208, 0.16), transparent 64%),
+    var(--brand, #5200FF);
+}
+
+/* Covers the page from the first paint until the panel mounts, so page content never flashes. */
+html.rh-launch-pending::before {
+  content: "";
+  z-index: 1000;
+}
+
+.rh-launch {
+  z-index: 1001;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  color: #FFFFFF;
+  transition: opacity 240ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.rh-launch.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rh-launch__content {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.rh-launch__mark {
+  width: 6rem;
+  height: 6rem;
+  margin-bottom: 0.75rem;
+  overflow: visible;
+}
+
+.rh-launch__mark > * {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  fill: #FFFFFF;
+}
+
+.rh-launch__palm {
+  animation: rh-launch-pop 400ms 120ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.rh-launch__finger {
+  animation: rh-launch-slide 380ms 250ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.rh-launch__finger--2 {
+  animation-delay: 380ms;
+}
+
+.rh-launch__finger--3 {
+  animation-delay: 510ms;
+}
+
+.rh-launch__mark > .rh-launch__sensor {
+  fill: var(--accent, #3DFFD0);
+  animation: rh-launch-pop 400ms 680ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.rh-launch__title {
+  margin: 0;
+  color: #FFFFFF;
+  font-family: var(--font-body, system-ui, -apple-system, "Segoe UI", Arial, sans-serif);
+  font-size: clamp(1.85rem, 6vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0;
+  animation: rh-launch-rise 520ms 340ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes rh-launch-pop {
+  0% { transform: scale(0); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes rh-launch-slide {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes rh-launch-rise {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes rh-launch-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Reduced motion keeps the same timing and sequence, with fades only. */
+@media (prefers-reduced-motion: reduce) {
+  .rh-launch__mark > *,
+  .rh-launch__mark > .rh-launch__sensor,
+  .rh-launch__title {
+    animation-name: rh-launch-fade;
+  }
+}

@@ -70,6 +70,8 @@ window.addEventListener("DOMContentLoaded", () => {
     closedCalibration: $("closed-calibration"),
     calibrationStatus: $("calibration-status"),
     fingerMetrics: $("finger-metrics"),
+    dataLoader: $("data-loader"),
+    dataLoaderLabel: $("data-loader-label"),
     fingerChart: $("finger-chart"),
     skeletonLayer: $("skeleton-layer"),
     sampleBody: $("sample-body"),
@@ -104,6 +106,14 @@ window.addEventListener("DOMContentLoaded", () => {
     lastOpponentGesture: 0,
   };
 
+  const MOTION_MEDIUM_MS = 260;
+  const LOADER_MIN_MS = 450;
+  const LOADER_LABELS = {
+    connecting: "Verbinden met de Arduino",
+    waiting: "Wachten op de eerste vingerwaarden",
+  };
+  const loader = { shownAt: 0, hideTimer: null };
+
   initialize();
 
   function initialize() {
@@ -121,6 +131,8 @@ window.addEventListener("DOMContentLoaded", () => {
     updateWorkflowState();
     drawChart();
     updateHandSkeleton([0, 0, 0, 0, 0]);
+    trackHeaderHeight();
+    initWorkflowIndicator();
   }
 
   function bindEvents() {
@@ -187,6 +199,7 @@ window.addEventListener("DOMContentLoaded", () => {
     }
     try {
       state.port = await navigator.serial.requestPort();
+      showDataLoader(LOADER_LABELS.connecting);
       await state.port.open({ baudRate: BAUD_RATE });
       state.reader = state.port.readable
         .pipeThrough(new TextDecoderStream())
@@ -199,11 +212,15 @@ window.addEventListener("DOMContentLoaded", () => {
       updateDiagnostics("Arduino verbonden. Wacht tot de eerste data binnenkomt.", [
         "De webapp leest de bestaande Arduino-CSV zonder Excel.",
       ]);
+      if (!state.samples.length) {
+        showDataLoader(LOADER_LABELS.waiting);
+      }
       startSerialLoop();
       updateControls();
       updateWorkflowState();
     } catch (error) {
       console.error("Verbindingsfout:", error);
+      hideDataLoader();
       updateDiagnostics("Verbinding mislukt.", [String(error)]);
       alert(`Verbindingsfout: ${error}`);
     }
@@ -234,6 +251,7 @@ window.addEventListener("DOMContentLoaded", () => {
       }
     }
     state.serialLoopActive = false;
+    hideDataLoader();
   }
 
   function parseSerialLine(line, source) {
@@ -289,6 +307,7 @@ window.addEventListener("DOMContentLoaded", () => {
     updateControls();
     updateWorkflowState();
     if (state.samples.length === 1) {
+      hideDataLoader({ reveal: true });
       updateDiagnostics("Data ontvangen.", [
         "Je kunt nu open en gesloten hand vastleggen.",
       ]);
@@ -527,7 +546,7 @@ window.addEventListener("DOMContentLoaded", () => {
         card.querySelector(".finger-raw").textContent = connected
           ? `ruw ${raw.toFixed(0)}`
           : "pin genegeerd";
-        card.querySelector(".finger-fill").style.width = connected && Number.isFinite(value) ? `${value}%` : "0%";
+        card.querySelector(".finger-fill").style.transform = `scaleX(${connected && Number.isFinite(value) ? value / 100 : 0})`;
       }
     });
     updateHandSkeleton(sample.fingers);
@@ -675,6 +694,174 @@ window.addEventListener("DOMContentLoaded", () => {
     els.rpsFingerNotice.classList.toggle("hidden", hasRpsFingers());
   }
 
+  function showDataLoader(label) {
+    if (!els.dataLoader) return;
+    window.clearTimeout(loader.hideTimer);
+    if (els.dataLoader.hidden) {
+      loader.shownAt = performance.now();
+      els.dataLoader.hidden = false;
+    }
+    els.dataLoaderLabel.textContent = label;
+    els.fingerMetrics.setAttribute("aria-busy", "true");
+  }
+
+  // The loader stays at least LOADER_MIN_MS so it does not flicker; readings keep updating underneath.
+  function hideDataLoader({ reveal = false } = {}) {
+    if (!els.dataLoader || els.dataLoader.hidden) return;
+    window.clearTimeout(loader.hideTimer);
+    const wait = Math.max(0, LOADER_MIN_MS - (performance.now() - loader.shownAt));
+    loader.hideTimer = window.setTimeout(() => {
+      els.dataLoader.hidden = true;
+      els.fingerMetrics.removeAttribute("aria-busy");
+      if (reveal) {
+        els.fingerMetrics.querySelectorAll(".finger-card").forEach((card) => {
+          card.classList.remove("is-revealing");
+          void card.offsetWidth;
+          card.classList.add("is-revealing");
+          card.addEventListener("animationend", () => card.classList.remove("is-revealing"), { once: true });
+        });
+      }
+    }, wait);
+  }
+
+  function trackHeaderHeight() {
+    const header = document.querySelector(".app-header");
+    if (!header) return;
+    const update = () => {
+      document.documentElement.style.setProperty("--app-header-height", `${header.offsetHeight}px`);
+    };
+    update();
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(update).observe(header);
+    } else {
+      window.addEventListener("resize", update);
+    }
+  }
+
+  // Sliding ring on the active step. Latest wins: a move finishes before the newest waiting step starts.
+  function initWorkflowIndicator() {
+    const nav = document.querySelector(".workflow-nav");
+    if (!nav || !els.workflowLinks.length) return;
+    const indicator = document.createElement("span");
+    indicator.className = "workflow-indicator is-instant";
+    indicator.setAttribute("aria-hidden", "true");
+    nav.appendChild(indicator);
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stepIds = els.workflowLinks.map((link) => link.dataset.stepLink);
+    const sections = [...document.querySelectorAll(".workflow-section[id]")];
+    let activeId = null;
+    let moving = false;
+    let pendingId = null;
+
+    const linkFor = (id) => els.workflowLinks.find((link) => link.dataset.stepLink === id);
+
+    function place(link) {
+      indicator.style.width = `${link.offsetWidth}px`;
+      indicator.style.height = `${link.offsetHeight}px`;
+      indicator.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
+    }
+
+    function placeInstantly(link) {
+      indicator.classList.add("is-instant");
+      place(link);
+      void indicator.offsetWidth;
+      indicator.classList.remove("is-instant");
+      indicator.classList.add("is-ready");
+    }
+
+    function finishMove() {
+      moving = false;
+      const next = pendingId;
+      pendingId = null;
+      if (next && next !== activeId) setActive(next);
+    }
+
+    function setActive(id, animate = true) {
+      if (moving) {
+        pendingId = id;
+        return;
+      }
+      if (id === activeId) return;
+      const link = linkFor(id);
+      if (!link) return;
+      els.workflowLinks.forEach((item) => {
+        const isActive = item === link;
+        item.classList.toggle("is-active", isActive);
+        if (isActive) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+      });
+      const isFirst = activeId === null;
+      activeId = id;
+      if (isFirst || !animate) {
+        placeInstantly(link);
+        return;
+      }
+      moving = true;
+      if (reduceMotion.matches) {
+        indicator.classList.remove("is-ready");
+        window.setTimeout(() => {
+          placeInstantly(link);
+          window.setTimeout(finishMove, MOTION_MEDIUM_MS / 2);
+        }, MOTION_MEDIUM_MS / 2);
+      } else {
+        place(link);
+        window.setTimeout(finishMove, MOTION_MEDIUM_MS);
+      }
+    }
+
+    function stepInView() {
+      const navBottom = nav.getBoundingClientRect().bottom;
+      const line = Math.max(navBottom, 0) + window.innerHeight * 0.25;
+      let current = stepIds[0];
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top > line) break;
+        if (stepIds.includes(section.id)) current = section.id;
+      }
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      return atBottom ? stepIds[stepIds.length - 1] : current;
+    }
+
+    // After a step click the page scrolls past other sections; follow the scroll again once it settles.
+    let followScroll = true;
+    let settleTimer = null;
+    let frameQueued = false;
+    window.addEventListener("scroll", () => {
+      if (!followScroll) {
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          followScroll = true;
+          setActive(stepInView());
+        }, 160);
+        return;
+      }
+      if (frameQueued) return;
+      frameQueued = true;
+      window.requestAnimationFrame(() => {
+        frameQueued = false;
+        setActive(stepInView());
+      });
+    }, { passive: true });
+
+    window.addEventListener("resize", () => {
+      const link = linkFor(activeId);
+      if (link && !moving) placeInstantly(link);
+    });
+
+    els.workflowLinks.forEach((link) => {
+      link.addEventListener("click", () => {
+        followScroll = false;
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          followScroll = true;
+        }, 1000);
+        setActive(link.dataset.stepLink);
+      });
+    });
+
+    setActive(stepInView(), false);
+  }
+
   function updateDiagnostics(summary, items = []) {
     els.diagnosticSummary.textContent = summary;
     els.diagnosticList.innerHTML = items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
@@ -699,9 +886,12 @@ window.addEventListener("DOMContentLoaded", () => {
     const canvas = els.fingerChart;
     const { ctx, width, height } = prepareCanvas(canvas);
     ctx.clearRect(0, 0, width, height);
+    const tokens = getComputedStyle(document.documentElement);
+    const lineColor = tokens.getPropertyValue("--line").trim() || "#E2DDEA";
+    const mutedColor = tokens.getPropertyValue("--muted").trim() || "#625B70";
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = "#e2e8f0";
+    ctx.strokeStyle = lineColor;
     ctx.lineWidth = 1;
     for (let y = 40; y <= height - 30; y += 50) {
       ctx.beginPath();
@@ -709,7 +899,7 @@ window.addEventListener("DOMContentLoaded", () => {
       ctx.lineTo(width - 15, y);
       ctx.stroke();
     }
-    ctx.fillStyle = "#657286";
+    ctx.fillStyle = mutedColor;
     ctx.font = "12px Segoe UI, Arial";
     ctx.fillText("100", 12, 35);
     ctx.fillText("50", 18, height / 2 + 4);
@@ -717,7 +907,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
     const rows = state.samples.slice(-120);
     if (rows.length < 2) {
-      ctx.fillStyle = "#657286";
+      ctx.fillStyle = mutedColor;
       ctx.fillText("Wacht op data...", 56, 40);
       return;
     }
